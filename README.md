@@ -45,17 +45,17 @@ Each workbook includes a top preview, all candidates with selection reasons, sha
 
 ## Use your list
 
-Fetching uses [twitterapi.io](https://twitterapi.io/?ref=thmbmzza), a paid third-party data provider. Supply your own key. Copy `.env.example` to `.env` and set `TWITTERAPI_IO_KEY`, or export that variable in your shell.
+TwitterAPI.io has shut down. To opt into paid network reads, set `BLIPBIRD_API_KEY` in the environment or local `.env` and pass `--provider blipbird` on each network command. List members and profiles cost $0.18 per 1,000 results, following lists $0.01–$0.03 per 1,000. Page size is provider-controlled. Offline commands need no key. Use a fresh workspace to keep snapshots from different providers separate.
 
 ```bash
 # Fetch list membership from a URL or numeric List ID
-x-list-discovery init research --list https://x.com/i/lists/123456789
+x-list-discovery init research --list https://x.com/i/lists/123456789 --provider blipbird
 
 # Or start from a CSV/JSON snapshot (no API call during init)
 x-list-discovery init research --members /path/to/members.csv
 
 # Fetch each voting source's following list, then produce both reports
-x-list-discovery fetch research
+x-list-discovery fetch research --provider blipbird
 x-list-discovery run research --min-common 5 --max-followers 50000
 ```
 

@@ -27,16 +27,16 @@ x-list-discovery run demo
 
 ## 使用自己的名单
 
-在线数据来自第三方 [twitterapi.io](https://twitterapi.io/?ref=thmbmzza)，需自备 API key，抓取消耗该服务额度。复制 `.env.example` 为 `.env`，填写 `TWITTERAPI_IO_KEY`，或在环境变量中设置。
+TwitterAPI.io 已停服。如需付费抓取，在环境变量或本地 `.env` 设置 `BLIPBIRD_API_KEY`，并在每个联网命令中指定 `--provider blipbird`。名单成员和用户资料每千条 0.18 美元，关注列表每千条 0.01–0.03 美元，每页数量由服务端决定。离线命令无需密钥。切换时建议新建工作区，以免混用不同来源的快照。
 
 ```bash
 # 输入 X List 链接或数字 ID
-x-list-discovery init research --list https://x.com/i/lists/123456789
+x-list-discovery init research --list https://x.com/i/lists/123456789 --provider blipbird
 
 # 也可输入本地 CSV/JSON；两种 init 选一种
 x-list-discovery init research --members /path/to/members.csv
 
-x-list-discovery fetch research
+x-list-discovery fetch research --provider blipbird
 x-list-discovery run research --min-common 5 --max-followers 50000
 ```
 

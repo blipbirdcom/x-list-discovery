@@ -90,3 +90,52 @@ class APITests(unittest.TestCase):
     def test_unavailable_user_profile_is_explicit(self):
         api, _ = client_for([{'status': 'success', 'data': {'unavailable': True}}])
         self.assertTrue(api.user('Unavailable')['protected'])
+
+
+class ProviderTests(unittest.TestCase):
+    def test_list_lookup_profile_and_paginated_follows_share_one_host(self):
+        from unittest.mock import patch
+
+        member = user('Example', 1)
+        pages = [
+            {'members': [member], 'has_next_page': False},
+            {'data': member},
+            {'followings': [member], 'has_next_page': True, 'next_cursor': 'page-2'},
+            {'followings': [member], 'has_next_page': False},
+        ]
+        calls = []
+
+        def request(url, **kwargs):
+            self.assertEqual(kwargs['headers']['X-API-Key'], 'new')
+            self.assertFalse(kwargs['allow_redirects'])
+            calls.append((url, kwargs['params']))
+            return Response(pages.pop(0))
+
+        with patch.dict('os.environ', {'BLIPBIRD_API_KEY': 'new', 'TWITTERAPI_IO_KEY': 'old'}, clear=True):
+            api = TwitterAPI(provider='blipbird', request=request)
+            self.assertEqual(len(api.list_members('123')), 1)
+            self.assertEqual(api.user('Example')['userName'], 'Example')
+            self.assertEqual(len(api.followings('Example')), 1)
+        self.assertEqual([url for url, _ in calls], ['https://api.blipbird.com/twitter/' + path for path in
+                         ('list/members', 'user/info', 'user/followings', 'user/followings')])
+        self.assertEqual(calls[-1][1]['cursor'], 'page-2')
+
+    def test_no_cross_provider_fallback(self):
+        from unittest.mock import patch
+
+        with patch.dict('os.environ', {'API': 'old', 'TWITTERAPI_IO_KEY': 'old'}, clear=True):
+            with patch('x_list_discovery.api.load_dotenv'):
+                with self.assertRaisesRegex(APIError, 'Missing API key'):
+                    TwitterAPI(provider='blipbird')
+                with self.assertRaises(APIError):
+                    TwitterAPI(provider='blipbird', key_env='API')
+                with self.assertRaises(APIError):
+                    TwitterAPI(key_env='BLIPBIRD_API_KEY')
+                self.assertEqual(TwitterAPI().base_url, 'https://api.twitterapi.io')
+
+    def test_network_commands_require_explicit_selection(self):
+        from x_list_discovery.cli import parser
+
+        for args in (['init', 'demo', '--list', '123'], ['fetch', 'demo'], ['run', 'demo', '--fetch']):
+            self.assertEqual(parser().parse_args(args).provider, 'twitterapi.io')
+            self.assertEqual(parser().parse_args(args + ['--provider', 'blipbird']).provider, 'blipbird')

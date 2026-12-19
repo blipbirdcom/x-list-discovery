@@ -1,4 +1,4 @@
-"""Read-only twitterapi.io client. Importing this module never makes a request."""
+"""Read-only X list client. Importing this module never makes a request."""
 from __future__ import annotations
 
 import os
@@ -34,15 +34,28 @@ def list_id(value):
 
 
 class TwitterAPI:
-    def __init__(self, key=None, env_file=None, key_env="TWITTERAPI_IO_KEY", request=None, sleep=time.sleep):
+    def __init__(self, key=None, env_file=None, key_env=None, request=None, sleep=time.sleep,
+                 *, provider="twitterapi.io"):
+        if provider == "blipbird":
+            if key_env not in (None, "BLIPBIRD_API_KEY"):
+                raise APIError("Use BLIPBIRD_API_KEY with --provider blipbird")
+            self.base_url = "https://api.blipbird.com"
+            key_env = "BLIPBIRD_API_KEY"
+        elif provider == "twitterapi.io":
+            if (key_env or "").upper() == "BLIPBIRD_API_KEY":
+                raise APIError("BLIPBIRD_API_KEY requires --provider blipbird")
+            self.base_url = "https://api.twitterapi.io"
+            key_env = key_env or "TWITTERAPI_IO_KEY"
+        else:
+            raise APIError("Unknown provider")
         if key is None:
             load_dotenv(env_file or Path.cwd() / ".env", override=False)
             key = os.environ.get(key_env)
             if not key and key_env == "TWITTERAPI_IO_KEY":
                 key = os.environ.get("API")  # Compatibility with existing local snapshots/workflows.
-        if not key:
+        if not key or not key.strip():
             raise APIError("Missing API key: configure " + key_env + " in the environment or a dotenv file")
-        self.headers = {"X-API-Key": key}
+        self.headers = {"X-API-Key": key.strip()}
         self.request = request
         self.local = threading.local()
         self.sleep = sleep
@@ -56,7 +69,10 @@ class TwitterAPI:
             request = self.request
         for attempt in range(3):
             try:
-                response = request("https://api.twitterapi.io" + path, headers=self.headers, params=params, timeout=30)
+                response = request(self.base_url + path, headers=self.headers, params=params,
+                                   timeout=30, allow_redirects=False)
+                if getattr(response, "is_redirect", False):
+                    raise APIError("Refusing credential redirect at " + path)
                 response.raise_for_status()
                 data = response.json()
                 if not isinstance(data, dict) or data.get("status") not in (None, "success"):

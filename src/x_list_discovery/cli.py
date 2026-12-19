@@ -58,7 +58,9 @@ def status(workspace):
 
 def network_options(command):
     command.add_argument("--env-file", help="Dotenv file (default: .env in the current directory)")
-    command.add_argument("--key-env", default="TWITTERAPI_IO_KEY", help="API-key environment variable name")
+    command.add_argument("--provider", choices=["twitterapi.io", "blipbird"], default="twitterapi.io",
+                         help="Paid data source. Select blipbird with BLIPBIRD_API_KEY for live reads")
+    command.add_argument("--key-env", help="Custom environment variable for the legacy provider")
 
 
 def positive_int(value):
@@ -123,7 +125,7 @@ def execute(args):
         return {"workspaces": [p.name for p in sorted(root.iterdir()) if (p / "config.json").is_file()] if root.exists() else []}
     ws = Workspace(args.root, args.name)
     def client():
-        return TwitterAPI(env_file=args.env_file, key_env=args.key_env)
+        return TwitterAPI(env_file=args.env_file, key_env=args.key_env, provider=args.provider)
     def progress(name, done, total):
         print("[{}/{}] @{}".format(done, total, name), file=sys.stderr, flush=True)
     if args.command == "init":
